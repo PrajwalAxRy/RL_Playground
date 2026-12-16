@@ -1,7 +1,7 @@
 from collections import deque
 import random
 
-class ReplayMemory:
+class ReplayMemoryBuffer :
     def __init__(self, max_size):
         self.memory = deque(maxlen=max_size)
 

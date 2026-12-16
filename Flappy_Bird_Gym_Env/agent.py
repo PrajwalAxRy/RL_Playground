@@ -7,11 +7,18 @@ import torch
 from torch import nn
 import itertools
 import os
+
 import random
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
+import time
+from datetime import datetime, timedelta
 import argparse
+
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
+DATE_FORMAT = "%m-%d %H:%M:%S"
 
 # Define the path for run-related files relative to the script execution directory
 RUNS_DIR_PATH = os.path.join("Flappy_Bird_Gym_Env", "RUNS_DIR")
@@ -65,6 +72,17 @@ class Agent:
 
     #We will use this for both training and testing
     def run(self, is_training=True, render=False):
+
+        start_time = datetime.now()
+        last_graph_update_time = start_time
+
+        if is_training:
+            log_message = f"{start_time.strftime(DATE_FORMAT)}: Training starting..."
+            print(log_message)
+            with open(self.LOG_FILE, 'w') as file:
+                file.write(log_message + '\n')
+
+
         #env = gymnasium.make("FlappyBird-v0", render_mode="human" if render else None)
         env = gymnasium.make(self.env_name, render_mode="human" if render else None)
 
@@ -134,7 +152,11 @@ class Agent:
                 torch.save(policy_DQN.state_dict(), self.MODEL_FILE)
                 break
 
-
+            # Update graph every x seconds
+            current_time = datetime.now()
+            if current_time - last_graph_update_time > timedelta(seconds=3):
+                self.save_graph(rewards_per_episode, epsilon_history)
+                last_graph_update_time = current_time
 
             # Save the model when new best reward is achieved
             if is_training and episode_reward > best_reward:
@@ -186,6 +208,32 @@ class Agent:
         self.optimizer.zero_grad()
         loss.backward()
         self.optimizer.step()
+
+    def save_graph(self, rewards_per_episode, epsilon_history):
+        # Save plots
+        fig = plt.figure(1)
+
+        # Plot average rewards (Y-axis) vs episodes (X-axis)
+        mean_rewards = np.zeros(len(rewards_per_episode))
+        for x in range(len(mean_rewards)):
+            mean_rewards[x] = np.mean(rewards_per_episode[max(0, x-99):(x+1)])
+        plt.subplot(121) # plot on a 1 row x 2 col grid, at cell 1
+        # plt.xlabel('Episodes')
+        plt.ylabel('Mean Rewards')
+        plt.plot(mean_rewards)
+
+        # Plot epsilon decay (Y-axis) vs episodes (X-axis)
+        plt.subplot(122) # plot on a 1 row x 2 col grid, at cell 2
+        # plt.xlabel('Time Steps')
+        plt.ylabel('Epsilon Decay')
+        plt.plot(epsilon_history)
+
+        plt.subplots_adjust(wspace=1.0, hspace=1.0)
+
+        # Save plots
+        fig.savefig(self.GRAPH_FILE)
+        plt.close(fig)
+
     
 
 
